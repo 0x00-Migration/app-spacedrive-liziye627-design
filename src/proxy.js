@@ -1,0 +1,58 @@
+const HOP_BY_HOP_HEADERS = new Set([
+  'connection',
+  'keep-alive',
+  'proxy-authenticate',
+  'proxy-authorization',
+  'te',
+  'trailers',
+  'transfer-encoding',
+  'upgrade',
+]);
+
+export async function proxyRequest(request, upstreamPort) {
+  const incomingUrl = new URL(request.url);
+  const targetUrl = `http://127.0.0.1:${upstreamPort}${incomingUrl.pathname}${incomingUrl.search}`;
+  const method = request.method.toUpperCase();
+  const hasBody = method !== 'GET' && method !== 'HEAD';
+  const headers = new Headers();
+  request.headers.forEach((value, key) => {
+    const lower = key.toLowerCase();
+    if (HOP_BY_HOP_HEADERS.has(lower) || lower === 'host' || lower === 'accept-encoding') return;
+    headers.append(key, value);
+  });
+  headers.set('accept-encoding', 'identity');
+  headers.set('host', incomingUrl.host || 'localhost:3000');
+  headers.set('x-forwarded-host', incomingUrl.host || 'localhost:3000');
+  headers.set('x-forwarded-proto', incomingUrl.protocol.replace(':', '') || 'http');
+  headers.set('x-forwarded-for', '127.0.0.1');
+
+  let upstream;
+  try {
+    upstream = await fetch(targetUrl, {
+      method,
+      headers,
+      body: hasBody ? await request.arrayBuffer() : undefined,
+      redirect: 'manual',
+    });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    return Response.json({ error: 'Spacedrive backend is unavailable', detail }, { status: 502 });
+  }
+
+  const responseHeaders = new Headers();
+  upstream.headers.forEach((value, key) => {
+    const lower = key.toLowerCase();
+    if (HOP_BY_HOP_HEADERS.has(lower) || lower === 'content-encoding' || lower === 'content-length') return;
+    if (lower === 'location') {
+      const origin = `http://127.0.0.1:${upstreamPort}`;
+      responseHeaders.set('location', value.startsWith(origin) ? `${incomingUrl.origin}${value.slice(origin.length)}` : value);
+      return;
+    }
+    responseHeaders.append(key, value);
+  });
+  return new Response(method === 'HEAD' ? null : upstream.body, {
+    status: upstream.status,
+    statusText: upstream.statusText,
+    headers: responseHeaders,
+  });
+}
