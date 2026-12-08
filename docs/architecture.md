@@ -5,9 +5,9 @@
 The Dopame app is a gateway around the upstream `sd-server` release binary.
 
 - `server.js` starts the local runtime, exposes `/api/dopame/health`, and proxies application traffic.
-- `src/runtime.js` extracts the bundled Linux x86_64 server and shared libraries into `ACDE_APP_DATA`, then starts `sd-server` on a loopback port with P2P disabled.
+- `src/runtime.js` extracts the bundled Linux x86_64 server into `ACDE_APP_DATA`, then starts `sd-server` on a loopback port with P2P disabled.
 - `src/proxy.js` forwards requests, responses, redirects, and streaming bodies to `sd-server`.
-- `assets/spacedrive-bundle.tar.gz.part*` contains the server binary, required shared libraries, and license files.
+- `assets/spacedrive-bundle.tar.gz.part*` contains the server binary and license files. The binary only requires standard glibc/libm/libgcc runtime libraries provided by Linux x86_64 systems.
 
 ## Persistence
 

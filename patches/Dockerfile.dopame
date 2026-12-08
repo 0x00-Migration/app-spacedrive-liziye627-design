@@ -1,0 +1,78 @@
+# Spacedrive Server Docker Image
+# Builds sd-server with the apps/web bundle embedded via rust-embed.
+#
+# Prerequisite: `apps/web/dist/` must exist in the build context — run
+# `bun install && bun run build` in `apps/web/` before `docker build`.
+# CI workflows handle this
+# automatically; this Dockerfile assumes the dist directory is ready.
+
+FROM rust:1.97.1-bookworm@sha256:408fe88047cef61a2087653b0c5255fa51c0f2d6d94ddedd7a2562a9b91a46f6 AS builder
+
+ARG HTTP_PROXY
+ARG HTTPS_PROXY
+ARG NO_PROXY
+
+WORKDIR /build
+
+# Copy workspace configuration
+COPY Cargo.toml Cargo.lock ./
+COPY .cargo ./.cargo
+
+# Copy source code
+COPY core ./core
+COPY crates ./crates
+COPY apps ./apps
+COPY xtask ./xtask
+COPY vendor ./vendor
+
+# Build server with media processing features.
+# SD_SKIP_WEB_BUILD tells build.rs to use the pre-built apps/web/dist instead
+# of trying to run `bun run build` (bun isn't installed in this stage).
+RUN git config --global http.proxy "${HTTP_PROXY}" && \
+	git config --global https.proxy "${HTTPS_PROXY}"
+RUN --mount=type=cache,target=/root/.cargo/registry \
+	--mount=type=cache,target=/root/.cargo/git \
+	--mount=type=cache,target=/build/target \
+	SD_SKIP_WEB_BUILD=1 CARGO_NET_GIT_FETCH_WITH_CLI=true cargo build --release -p sd-server && \
+	cp target/release/sd-server /usr/local/bin/sd-server
+
+#--
+# Runtime image
+#--
+FROM debian:bookworm-slim@sha256:311f7a192fd9a92b165a86b32fa3aae9005b11849bfb1db2d4fd784559ee464f
+
+# Install runtime dependencies only
+RUN \
+	apt-get update && apt-get install -y \
+	libssl3 \
+	ca-certificates \
+	&& rm -rf /var/lib/apt/lists/*
+
+# Create non-root user
+RUN useradd -m -u 1000 spacedrive
+
+# Copy binary
+COPY --from=builder /usr/local/bin/sd-server /usr/bin/sd-server
+
+# Environment
+# sd-server binds loopback by default; the published port needs every interface.
+ENV DATA_DIR=/data \
+	SD_HOST=0.0.0.0 \
+	PORT=8080 \
+	RUST_LOG=info,sd_core=debug
+
+# Expose HTTP port
+EXPOSE 8080
+
+# Expose P2P port
+EXPOSE 7373
+
+# Volume for persistent data
+VOLUME ["/data"]
+
+# Run as non-root user
+USER spacedrive:spacedrive
+
+# Start server
+ENTRYPOINT ["/usr/bin/sd-server"]
+CMD ["--data-dir", "/data"]

@@ -1,53 +1,74 @@
 # Spacedrive for Dopame OS
 
-Spacedrive 已适配为可离线运行的 Dopame OS 应用。应用内置上游 `sd-server`、Web 界面和 Rust 文件索引核心，不依赖远程网页壳或外部服务。
+## Upstream
 
-- 上游项目：https://github.com/spacedriveapp/spacedrive
-- 参考提交：`8d732054e89a7db61c9bbb2e56bf37273eaa88d3`
-- 许可证：Apache-2.0，见 `LICENSE` 与 `NOTICE`
-- 迁移等级：B
-- 目标平台：Linux x86_64
-- acdev：1.2.3
+- URL: https://github.com/spacedriveapp/spacedrive
+- Version: commit `8d732054e89a7db61c9bbb2e56bf37273eaa88d3`
+- Licence: Apache-2.0, preserved in `LICENSE` and `NOTICE`
 
-## 核心功能
+## Changes
 
-1. 创建媒体库并添加位置
-2. 索引后浏览文件和缩略图
-3. 打开文件并查看详情与预览
-4. 通过搜索查找文件
+The upstream runtime is packaged as a shipped Linux x86_64 program. Build-only changes are recorded as reviewable patches:
 
-## 安装
+- `patches/001-minimal-server-workspace.patch` reduces the Cargo workspace to the server, core, crates and xtask needed by `sd-server`, avoiding unrelated desktop/mobile GPUI builds.
+- `patches/002-vendored-pdfium.patch` points `pdfium-render` at the pinned upstream fork source instead of fetching it during the build.
+- `patches/Dockerfile.dopame` builds `sd-server` with Rust 1.97.1 and the prebuilt Web UI.
+- `server.js` starts the local runtime, exposes `/api/dopame/health`, and proxies application traffic.
+- `src/runtime.js` extracts the server, clears stale library lock files after a restart, and starts `sd-server` on loopback.
+- `src/proxy.js` forwards requests, responses, redirects and streaming bodies.
 
-```bash
-acdev install
-acdev open spacedrive
-```
+No upstream runtime feature code is rewritten.
 
-首次打开会自动创建默认媒体库。所有媒体库、索引、缩略图和配置均保存在 `ACDE_APP_DATA` 下，重启后继续使用。
+## Services
 
-## 架构
+### Shipped
 
-- `server.js`：Dopame 后端入口、健康检查、启动页面和反向代理
-- `src/runtime.js`：解压服务器、清理重启后的过期库锁、启动 `sd-server`
-- `src/proxy.js`：转发页面、API、重定向和流式响应
-- `assets/spacedrive-bundle.tar.gz.part*`：Linux x86_64 `sd-server`、Web 界面和许可证
+- Spacedrive `sd-server` `2.0.0-beta.1`: listens on `127.0.0.1` at a port derived from the backend PID; the gateway reaches it over loopback.
+- The server embeds the upstream Web UI and Rust indexing core.
 
-详细说明见 `docs/architecture.md`。
+### Installed on site
 
-## 构建与验证
+None. The app runs locally and does not require an external service or account.
+
+Libraries, indexes, thumbnails, configuration and lock state are stored under `ACDE_APP_DATA`.
+
+## Checking the core features
+
+1. **Create a library and add a location**
+   - On first start, the server creates `My Library`. Open **Add Storage → Local Folder**, enter a folder path and confirm.
+   - Expected: the source appears under **Places** and the walk starts.
+2. **Browse files and thumbnails after indexing**
+   - Open the source from **Places** and wait for indexing to finish.
+   - Expected: files appear with names and sizes; normal PNG files display generated thumbnails.
+3. **Open a file and see its details and preview**
+   - Select a text or image file, review the inspector, then click **Quick Preview**.
+   - Expected: the inspector shows path, size, kind and dates, and the preview renders the file content.
+4. **Find a file by search**
+   - Press `Ctrl+F`, enter part of a file name and inspect the results.
+   - Expected: the result count updates and only matching files are shown.
+
+Full evidence is in `docs/core-acceptance.md` and `docs/images/`.
+
+## New features
+
+None. This submission focuses on a complete, persistent migration of the required core features.
+
+## Manager AI
+
+- **Operable:** the explorer uses named file buttons, a labelled path field, inspector tabs and Quick Preview controls. Some upstream icon-only controls do not expose accessible names.
+- **Callable:** no `acde:actions` functions are declared in this submission.
+
+## AI tools
+
+- StepCode was used for code review, packaging, runtime validation and documentation.
+
+## Build
+
+Validated with acdev `1.2.3-ces.2`.
 
 ```bash
 acdev check --platform linux
 acdev build
 ```
 
-构建产物位于 `.acde/`。服务器以无 P2P 的本地模式运行，避免将节点发现和同步网络暴露到应用之外。
-
-完整验收记录见 `docs/core-acceptance.md`，截图见 `docs/images/`。
-
-## 已知限制
-
-- 仅支持 Linux x86_64。
-- 迁移构建关闭可选 HEIF 与 FFmpeg 功能；常规图片、文本、文档和压缩包索引可用。
-- P2P 不在核心功能清单内。
-- 极小的 1×1 图片可能不生成热缩略图，但仍可通过 Quick Preview 查看。
+The package targets Linux x86_64. P2P and optional HEIF/FFmpeg features are disabled; standard image, text, document and archive indexing remain available.

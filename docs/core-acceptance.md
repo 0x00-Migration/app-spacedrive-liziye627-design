@@ -1,7 +1,7 @@
 # Spacedrive core acceptance
 
 Date: 2026-12-07  
-Runtime: Linux x86_64, acdev 1.2.3 contract level 1  
+Runtime: Linux x86_64, acdev 1.2.3-ces.2 contract level 1
 Upstream: `spacedriveapp/spacedrive@8d732054e89a7db61c9bbb2e56bf37273eaa88d3`
 
 ## Library and source
