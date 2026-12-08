@@ -18,6 +18,13 @@
     "port": 3000,
     "files": ["assets"]
   },
+  "actions": [
+    { "name": "get_status", "description": "Return Spacedrive runtime readiness.", "inputSchema": { "type": "object", "properties": {} }, "outputSchema": { "type": "object", "properties": { "ready": { "type": "boolean" } } }, "annotations": { "readOnly": true } },
+    { "name": "list_libraries", "description": "List local Spacedrive libraries.", "inputSchema": { "type": "object", "properties": {} }, "outputSchema": { "type": "object", "properties": {} }, "annotations": { "readOnly": true } },
+    { "name": "create_library", "description": "Create a local Spacedrive library.", "inputSchema": { "type": "object", "properties": { "name": { "type": "string" }, "path": { "type": "string" } }, "required": ["name"] }, "outputSchema": { "type": "object", "properties": {} }, "annotations": { "destructive": false } },
+    { "name": "add_location", "description": "Track a folder in a library and start indexing it.", "inputSchema": { "type": "object", "properties": { "libraryId": { "type": "string" }, "path": { "type": "string" }, "name": { "type": "string" } }, "required": ["libraryId", "path"] }, "outputSchema": { "type": "object", "properties": {} }, "annotations": { "destructive": false } },
+    { "name": "search_files", "description": "Search indexed files in a library.", "inputSchema": { "type": "object", "properties": { "libraryId": { "type": "string" }, "query": { "type": "string" }, "limit": { "type": "number" } }, "required": ["libraryId", "query"] }, "outputSchema": { "type": "object", "properties": {} }, "annotations": { "readOnly": true } }
+  ],
   "optional": [],
   "services": [],
   "requests": [],

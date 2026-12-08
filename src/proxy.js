@@ -65,6 +65,18 @@ export async function proxyRequest(request, upstreamPort) {
   for (const cookie of cookies) {
     responseHeaders.append('set-cookie', incomingUrl.protocol === 'http:' ? stripSecureFromCookie(cookie) : cookie);
   }
+  if (method !== 'HEAD' && (upstream.headers.get('content-type') || '').includes('text/html')) {
+    let html = await upstream.text();
+    html = html.includes('</body>')
+      ? html.replace('</body>', '<script src="/__dopame.js"></script></body>')
+      : `${html}<script src="/__dopame.js"></script>`;
+    return new Response(html, {
+      status: upstream.status,
+      statusText: upstream.statusText,
+      headers: responseHeaders,
+    });
+  }
+
   return new Response(method === 'HEAD' ? null : upstream.body, {
     status: upstream.status,
     statusText: upstream.statusText,

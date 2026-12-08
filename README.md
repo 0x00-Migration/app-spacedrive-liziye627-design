@@ -51,12 +51,13 @@ Full evidence is in `docs/core-acceptance.md` and `docs/images/`.
 
 ## New features
 
-None. This submission focuses on a complete, persistent migration of the required core features.
+- **Dopame helper toolbar:** quick access to libraries, locations and indexed search.
+- **Manager actions:** runtime status, library listing/creation, folder tracking and file search.
 
 ## Manager AI
 
 - **Operable:** the explorer uses named file buttons, a labelled path field, inspector tabs and Quick Preview controls. Some upstream icon-only controls do not expose accessible names.
-- **Callable:** no `acde:actions` functions are declared in this submission.
+- **Callable:** `get_status`, `list_libraries`, `create_library`, `add_location` and `search_files`.
 
 ## AI tools
 

@@ -1,5 +1,6 @@
 import { proxyRequest } from './src/proxy.js';
 import { startRuntime, stopRuntime } from './src/runtime.js';
+import { toolbarScript } from './src/toolbar.js';
 
 let runtime = null;
 let runtimeError = null;
@@ -31,6 +32,7 @@ function bootPage(message) {
 export default {
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname === '/__dopame.js') return new Response(toolbarScript(), { headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-store' } });
     if (url.pathname === '/api/dopame/health') {
       if (runtimeError) return Response.json({ ready: false, error: runtimeError }, { status: 503 });
       if (runtime) return Response.json({ ready: true, serverPort: runtime.serverPort });
