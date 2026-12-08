@@ -64,7 +64,7 @@ None. This submission focuses on a complete, persistent migration of the require
 
 ## Build
 
-Validated with acdev `1.2.3-ces.2`.
+Validated with acdev `1.2.3-ces.7`.
 
 ```bash
 acdev check --platform linux
