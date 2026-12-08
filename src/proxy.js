@@ -1,3 +1,7 @@
+function stripSecureFromCookie(cookie) {
+  return cookie.replace(/;\s*Secure(?=\s*;|\s*$)/gi, '');
+}
+
 const HOP_BY_HOP_HEADERS = new Set([
   'connection',
   'keep-alive',
@@ -31,7 +35,8 @@ export async function proxyRequest(request, upstreamPort) {
     upstream = await fetch(targetUrl, {
       method,
       headers,
-      body: hasBody ? await request.arrayBuffer() : undefined,
+      body: hasBody ? request.body : undefined,
+      duplex: 'half',
       redirect: 'manual',
     });
   } catch (error) {
@@ -42,14 +47,24 @@ export async function proxyRequest(request, upstreamPort) {
   const responseHeaders = new Headers();
   upstream.headers.forEach((value, key) => {
     const lower = key.toLowerCase();
-    if (HOP_BY_HOP_HEADERS.has(lower) || lower === 'content-encoding' || lower === 'content-length') return;
+    if (
+      HOP_BY_HOP_HEADERS.has(lower) ||
+      lower === 'set-cookie' ||
+      lower === 'content-encoding' ||
+      lower === 'content-length'
+    ) return;
     if (lower === 'location') {
-      const origin = `http://127.0.0.1:${upstreamPort}`;
-      responseHeaders.set('location', value.startsWith(origin) ? `${incomingUrl.origin}${value.slice(origin.length)}` : value);
+      const origins = [`http://127.0.0.1:${upstreamPort}`, 'http://acde.local'];
+      const matched = origins.find((origin) => value.startsWith(origin));
+      responseHeaders.set('location', matched ? `${incomingUrl.origin}${value.slice(matched.length)}` : value);
       return;
     }
     responseHeaders.append(key, value);
   });
+  const cookies = typeof upstream.headers.getSetCookie === 'function' ? upstream.headers.getSetCookie() : [];
+  for (const cookie of cookies) {
+    responseHeaders.append('set-cookie', incomingUrl.protocol === 'http:' ? stripSecureFromCookie(cookie) : cookie);
+  }
   return new Response(method === 'HEAD' ? null : upstream.body, {
     status: upstream.status,
     statusText: upstream.statusText,

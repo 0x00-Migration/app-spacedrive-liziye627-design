@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
@@ -29,11 +30,19 @@ async function* concatFiles(files) {
   }
 }
 
+async function bundleFingerprint(files) {
+  const hash = crypto.createHash('sha256');
+  for (const file of files) {
+    const stat = await fs.stat(file);
+    hash.update(path.basename(file));
+    hash.update(String(stat.size));
+    hash.update(String(stat.mtimeMs));
+  }
+  return hash.digest('hex');
+}
+
 async function extractBundle() {
   const marker = path.join(bundleDir, '.extracted');
-  if (await fs.access(marker).then(() => true, () => false)) return;
-  await fs.rm(bundleDir, { recursive: true, force: true });
-  await fs.mkdir(bundleDir, { recursive: true });
   const entries = await fs.readdir(assetsDir);
   const parts = entries.filter((name) => name.startsWith('spacedrive-bundle.tar.gz.part')).sort();
   const single = 'spacedrive-bundle.tar.gz';
@@ -43,12 +52,16 @@ async function extractBundle() {
       ? [path.join(assetsDir, single)]
       : [];
   if (files.length === 0) throw new Error('Missing bundled asset: spacedrive-bundle');
+  const fingerprint = await bundleFingerprint(files);
+  if (await fs.readFile(marker, 'utf8').then((value) => value.trim() === fingerprint, () => false)) return;
+  await fs.rm(bundleDir, { recursive: true, force: true });
+  await fs.mkdir(bundleDir, { recursive: true });
   await pipeline(
     Readable.from(concatFiles(files)),
     zlib.createGunzip(),
     tar.x({ cwd: bundleDir, strict: true }),
   );
-  await fs.writeFile(marker, 'ok\n');
+  await fs.writeFile(marker, `${fingerprint}\n`);
 }
 
 async function removeStaleLibraryLocks(directory) {
@@ -58,6 +71,17 @@ async function removeStaleLibraryLocks(directory) {
     if (entry.isDirectory()) await removeStaleLibraryLocks(fullPath);
     else if (entry.name.endsWith('.sdlibrary.lock')) await fs.rm(fullPath, { force: true });
   }
+}
+
+async function waitForExit(child, timeoutMs = 10_000) {
+  if (!child || child.exitCode !== null) return;
+  await new Promise((resolve) => {
+    const timer = setTimeout(resolve, timeoutMs);
+    child.once('exit', () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
 }
 
 async function waitForHealth() {
@@ -110,7 +134,5 @@ export async function stopRuntime() {
   if (stopping) return;
   stopping = true;
   if (serverProcess && serverProcess.exitCode === null) serverProcess.kill('SIGTERM');
+  await waitForExit(serverProcess);
 }
-
-process.on('SIGTERM', () => { void stopRuntime(); });
-process.on('SIGINT', () => { void stopRuntime(); });

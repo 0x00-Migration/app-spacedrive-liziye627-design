@@ -1,5 +1,5 @@
 import { proxyRequest } from './src/proxy.js';
-import { startRuntime } from './src/runtime.js';
+import { startRuntime, stopRuntime } from './src/runtime.js';
 
 let runtime = null;
 let runtimeError = null;
@@ -9,8 +9,10 @@ const runtimePromise = startRuntime().then((value) => {
 }).catch((error) => {
   runtimeError = error instanceof Error ? error.message : String(error);
   console.error('[spacedrive] runtime startup failed:', runtimeError);
-  throw error;
 });
+
+process.once('SIGTERM', () => { void stopRuntime().finally(() => process.exit(0)); });
+process.once('SIGINT', () => { void stopRuntime().finally(() => process.exit(0)); });
 
 function bootPage(message) {
   const safeMessage = message.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

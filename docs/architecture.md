@@ -13,6 +13,8 @@ The Dopame app is a gateway around the upstream `sd-server` release binary.
 
 Spacedrive stores libraries, indexes, thumbnails, and configuration under `ACDE_APP_DATA`. The data directory is reused across app restarts.
 
+The extracted runtime is tagged with a bundle fingerprint so package updates refresh the server without touching library data. Request bodies and responses are proxied as streams, cookies are normalized for the local HTTP origin, and shutdown waits for `sd-server` to exit.
+
 ## Network behavior
 
 The gateway listens only through Dopame's backend socket. `sd-server` binds to loopback and is not exposed to the network. P2P is disabled because it is outside the core feature checklist.

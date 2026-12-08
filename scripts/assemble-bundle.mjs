@@ -17,7 +17,7 @@ const libDir = value('--lib');
 const staging = path.join(root, '.bundle-staging');
 const assets = path.join(root, 'assets');
 const archive = path.join(assets, 'spacedrive-bundle.tar.gz');
-const chunkSize = 80 * 1024 * 1024;
+const chunkSize = 50 * 1024 * 1024;
 
 await fs.rm(staging, { recursive: true, force: true });
 await fs.mkdir(path.join(staging, 'bin'), { recursive: true });
