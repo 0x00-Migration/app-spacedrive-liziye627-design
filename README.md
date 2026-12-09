@@ -47,7 +47,7 @@ Libraries, indexes, thumbnails, configuration and lock state are stored under `A
    - Press `Ctrl+F`, enter part of a file name and inspect the results.
    - Expected: the result count updates and only matching files are shown.
 
-Full evidence is in `docs/core-acceptance.md` and `docs/images/`.
+Full evidence is in `docs/core-acceptance.md` and `docs/images/`. Quantified delivery, CI runtime evidence and the VM attempt are summarized in `docs/competitive-advantage.md`, `docs/adaptation-audit.md` and `docs/vm-validation.md`.
 
 ## New features
 
