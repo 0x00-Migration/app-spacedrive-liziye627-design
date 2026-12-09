@@ -1,6 +1,8 @@
 import { proxyRequest } from './src/proxy.js';
 import { startRuntime, stopRuntime } from './src/runtime.js';
 import { toolbarScript } from './src/toolbar.js';
+import { acceptancePage, statusPage } from './src/pages.js';
+import { getStartupStatus } from './src/status.js';
 
 let runtime = null;
 let runtimeError = null;
@@ -33,6 +35,9 @@ export default {
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname === '/__dopame.js') return new Response(toolbarScript(), { headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-store' } });
+    if (url.pathname === '/__status') return new Response(statusPage(), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+    if (url.pathname === '/__acceptance') return new Response(acceptancePage(), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+    if (url.pathname === '/api/dopame/status') return Response.json(getStartupStatus(), { headers: { 'cache-control': 'no-store' } });
     if (url.pathname === '/api/dopame/health') {
       if (runtimeError) return Response.json({ ready: false, error: runtimeError }, { status: 503 });
       if (runtime) return Response.json({ ready: true, serverPort: runtime.serverPort });

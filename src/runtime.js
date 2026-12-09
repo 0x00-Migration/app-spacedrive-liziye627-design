@@ -9,6 +9,7 @@ import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import * as tar from 'tar';
+import { beginPhase, endPhase, markReady } from './status.js';
 
 const moduleDir = path.dirname(fileURLToPath(import.meta.url));
 const assetsDir = [
@@ -101,7 +102,10 @@ async function waitForHealth() {
 export async function startRuntime() {
   if (stopping) throw new Error('Runtime is shutting down');
   await fs.mkdir(dataDir, { recursive: true });
+  beginPhase('extract-bundle');
   await extractBundle();
+  endPhase();
+  beginPhase('prepare-server');
   const binary = path.join(bundleDir, 'bin', 'sd-server');
   const libDir = path.join(bundleDir, 'lib');
   await fs.access(binary);
@@ -126,7 +130,11 @@ export async function startRuntime() {
   });
   serverProcess.stdout?.on('data', (chunk) => process.stdout.write(chunk));
   serverProcess.stderr?.on('data', (chunk) => process.stderr.write(chunk));
+  endPhase();
+  beginPhase('start-server');
   await waitForHealth();
+  endPhase();
+  markReady();
   return { serverPort, bundleDir, dataDir };
 }
 

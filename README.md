@@ -52,7 +52,9 @@ Full evidence is in `docs/core-acceptance.md` and `docs/images/`.
 ## New features
 
 - **Dopame helper toolbar:** quick access to libraries, locations and indexed search.
+- **Runtime status and acceptance pages:** `/__status` shows startup phases and health; `/__acceptance` provides the core checklist.
 - **Manager actions:** runtime status, library listing/creation, folder tracking and file search.
+- **API E2E:** `scripts/e2e.mjs` verifies library creation, folder tracking and indexed search with a non-zero failure exit code.
 
 ## Manager AI
 
@@ -70,6 +72,12 @@ Validated with acdev `1.2.3-ces.7`.
 ```bash
 acdev check --platform linux
 acdev build
+```
+
+Against a running instance and a folder visible to it:
+
+```bash
+E2E_PATH=/absolute/path E2E_QUERY=dopame BASE_URL=http://127.0.0.1:3000 node scripts/e2e.mjs
 ```
 
 The package targets Linux x86_64. P2P and optional HEIF/FFmpeg features are disabled; standard image, text, document and archive indexing remain available.

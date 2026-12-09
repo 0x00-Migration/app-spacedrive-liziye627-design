@@ -32,6 +32,12 @@ Upstream: `spacedriveapp/spacedrive@8d732054e89a7db61c9bbb2e56bf37273eaa88d3`
 - Thumbnail and inspector: `docs/images/spacedrive-thumbnail.png`
 - Health endpoint returned `ready: true`.
 
+## Automated acceptance
+
+- `/api/dopame/status` reports bundle extraction, server preparation and startup phases with timing.
+- `/__status` and `/__acceptance` are served by the backend.
+- `scripts/e2e.mjs` passed 6/6 checks before and after restart: readiness, phases, pages, library persistence, location tracking and indexed search.
+
 ## Known limitations
 
 - The migration build disables optional HEIF and FFmpeg features to keep the server self-contained; standard image, text, document and archive indexing remain available.

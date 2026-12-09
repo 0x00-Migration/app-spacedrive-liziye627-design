@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+
+const baseUrl = process.env.BASE_URL || 'http://127.0.0.1:3000';
+const sourcePath = process.env.E2E_PATH;
+const query = process.env.E2E_QUERY || 'dopame';
+if (!sourcePath) throw new Error('E2E_PATH is required and must be visible to the Spacedrive runtime');
+let passed = 0;
+
+async function request(pathname, options = {}) {
+  const response = await fetch(`${baseUrl}${pathname}`, {
+    ...options,
+    headers: { host: 'acde.local', ...(options.headers || {}) },
+  });
+  const text = await response.text();
+  const contentType = response.headers.get('content-type') || '';
+  return { status: response.status, text, json: contentType.includes('application/json') && text ? JSON.parse(text) : null };
+}
+
+async function rpc(kind, method, libraryId, payload) {
+  const response = await request('/rpc', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ [kind]: { method, library_id: libraryId || null, payload } }),
+  });
+  assert.equal(response.status, 200, `${method} HTTP ${response.status}`);
+  assert.ok(response.json.JsonOk, `${method} failed: ${response.text}`);
+  return response.json.JsonOk;
+}
+
+function pass(label) {
+  passed++;
+  console.log(`PASS ${label}`);
+}
+
+const health = await request('/api/dopame/health');
+assert.equal(health.status, 200);
+assert.equal(health.json.ready, true);
+pass('runtime ready');
+
+const startup = await request('/api/dopame/status');
+assert.equal(startup.json.ready, true);
+assert.ok(startup.json.phases.some((phase) => phase.name === 'start-server'));
+pass('startup phases');
+
+assert.equal((await request('/__acceptance')).status, 200);
+assert.equal((await request('/__status')).status, 200);
+pass('built-in acceptance and status pages');
+
+const before = await rpc('Query', 'query:libraries.list', null, { include_stats: false });
+let libraryId = before.find((library) => library.name.startsWith('E2E Library'))?.id;
+if (!libraryId) {
+  const suffix = crypto.randomUUID().slice(0, 8);
+  const created = await rpc('Action', 'action:libraries.create.input', null, { name: `E2E Library ${suffix}` });
+  assert.ok(created.library_id);
+  libraryId = created.library_id;
+  pass('library creation and listing');
+} else {
+  pass('library persistence after restart');
+}
+const after = await rpc('Query', 'query:libraries.list', null, { include_stats: false });
+assert.ok(after.some((library) => library.id === libraryId));
+
+const tracked = await rpc('Action', 'action:sources.track.input', libraryId, {
+  path: sourcePath,
+  name: 'E2E Location',
+  overrides: { unfiltered: true },
+});
+assert.ok(tracked.id);
+pass('location tracking');
+
+let found = false;
+for (let attempt = 0; attempt < 60; attempt++) {
+  const result = await rpc('Query', 'query:search.files', libraryId, {
+    query,
+    scope: 'Library',
+    mode: 'Fast',
+    filters: {},
+    sort: { field: 'Relevance', direction: 'Desc' },
+    pagination: { limit: 50, offset: 0 },
+  });
+  if (result.total_found > 0) {
+    found = true;
+    break;
+  }
+  await new Promise((resolve) => setTimeout(resolve, 500));
+}
+assert.equal(found, true, `indexed search did not find ${query}`);
+pass('indexed search');
+
+console.log(`E2E passed: ${passed} checks`);
