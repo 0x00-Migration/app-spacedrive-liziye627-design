@@ -3,6 +3,7 @@ import { startRuntime, stopRuntime } from './src/runtime.js';
 import { toolbarScript } from './src/toolbar.js';
 import { acceptancePage, statusPage } from './src/pages.js';
 import { getStartupStatus } from './src/status.js';
+import { previewFile } from './src/preview.js';
 
 let runtime = null;
 let runtimeError = null;
@@ -38,6 +39,16 @@ export default {
     if (url.pathname === '/__status') return new Response(statusPage(), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
     if (url.pathname === '/__acceptance') return new Response(acceptancePage(), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
     if (url.pathname === '/api/dopame/status') return Response.json(getStartupStatus(), { headers: { 'cache-control': 'no-store' } });
+    if (url.pathname === '/__spacedrive/preview' && request.method === 'GET') {
+      const filePath = url.searchParams.get('path');
+      if (!filePath) return Response.json({ error: 'path is required' }, { status: 400 });
+      if (!runtime) return Response.json({ error: 'Spacedrive is starting' }, { status: 503 });
+      try {
+        return Response.json(await previewFile(runtime, filePath), { headers: { 'cache-control': 'no-store' } });
+      } catch (error) {
+        return Response.json({ error: error instanceof Error ? error.message : String(error) }, { status: 502 });
+      }
+    }
     if (url.pathname === '/api/dopame/health') {
       if (runtimeError) return Response.json({ ready: false, error: runtimeError }, { status: 503 });
       if (runtime) return Response.json({ ready: true, serverPort: runtime.serverPort });

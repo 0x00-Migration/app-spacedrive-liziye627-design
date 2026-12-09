@@ -88,4 +88,32 @@ for (let attempt = 0; attempt < 60; attempt++) {
 assert.equal(found, true, `indexed search did not find ${query}`);
 pass('indexed search');
 
+const status = await rpc('Query', 'query:core.status', null, null);
+const deviceSlug = status.device_info.slug;
+let listing = null;
+for (let attempt = 0; attempt < 60; attempt++) {
+  listing = await rpc('Query', 'query:files.directory_listing', libraryId, {
+    path: { Physical: { device_slug: deviceSlug, path: sourcePath } },
+    limit: 50,
+    include_hidden: false,
+    sort_by: 'name',
+    folders_first: true,
+  });
+  if (listing.files.some((file) => file.name.includes('dopame-e2e'))) break;
+  await new Promise((resolve) => setTimeout(resolve, 500));
+}
+assert.ok(Array.isArray(listing.files));
+assert.ok(listing.files.some((file) => file.name.includes('dopame-e2e')));
+pass('directory browsing');
+
+const filePath = `${sourcePath.replace(/\/$/, '')}/dopame-e2e.txt`;
+const details = await rpc('Query', 'query:files.by_path', libraryId, { path: filePath });
+assert.ok(details?.id || details?.file_id || details?.sd_path);
+pass('file details');
+
+const preview = await request(`/__spacedrive/preview?path=${encodeURIComponent(filePath)}`);
+assert.equal(preview.status, 200, `preview HTTP ${preview.status}: ${preview.text}`);
+assert.match(preview.json.text || '', /dopame e2e searchable/);
+pass('quick preview');
+
 console.log(`E2E passed: ${passed} checks`);
