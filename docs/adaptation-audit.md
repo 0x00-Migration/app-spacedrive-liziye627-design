@@ -6,7 +6,7 @@
 | Manager AI | Pass | 8 declared actions; `scripts/verify-actions.mjs` prevents missing built handlers. |
 | Accessibility | Pass with upstream limits | Explorer uses named file buttons and path fields; some upstream icon-only controls remain. |
 | Offline runtime | Pass | `sd-server` and Web UI are bundled; P2P is disabled and no runtime install is required. |
-| Persistence | Pass | E2E runs before and after restart; libraries, locations and indexes persist. |
+| Persistence | Pass | CI runtime E2E runs before and after restart; libraries, locations and indexes persist. |
 | Error recovery | Pass | Server supervisor restarts unexpected exits with backoff; `/__logs` exposes recent output. |
 | Security | Pass | Local auth is disabled only inside the app sandbox; no credentials are committed. |
 | Bundle integrity | Pass | `scripts/verify-bundle.mjs` checks the server binary, license and source-map policy. |

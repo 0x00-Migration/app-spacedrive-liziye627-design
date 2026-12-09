@@ -74,6 +74,7 @@ Validated with acdev `1.2.3-ces.7`.
 acdev check --platform linux
 acdev build
 node scripts/verify-actions.mjs
+bash scripts/ci-runtime.sh
 ```
 
 Against a running instance and a folder visible to it:
