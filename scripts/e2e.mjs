@@ -45,7 +45,10 @@ pass('startup phases');
 
 assert.equal((await request('/__acceptance')).status, 200);
 assert.equal((await request('/__status')).status, 200);
-pass('built-in acceptance and status pages');
+const logs = await request('/__logs');
+assert.equal(logs.status, 200);
+assert.ok(logs.text.length > 0);
+pass('built-in acceptance, status and logs pages');
 
 const before = await rpc('Query', 'query:libraries.list', null, { include_stats: false });
 let libraryId = before.find((library) => library.name.startsWith('E2E Library'))?.id;
@@ -99,21 +102,22 @@ for (let attempt = 0; attempt < 60; attempt++) {
     sort_by: 'name',
     folders_first: true,
   });
-  if (listing.files.some((file) => file.name.includes('dopame-e2e'))) break;
+  if (listing.files.some((file) => file.name.toLowerCase().includes(query.toLowerCase()))) break;
   await new Promise((resolve) => setTimeout(resolve, 500));
 }
 assert.ok(Array.isArray(listing.files));
-assert.ok(listing.files.some((file) => file.name.includes('dopame-e2e')));
+assert.ok(listing.files.some((file) => file.name.toLowerCase().includes(query.toLowerCase())));
 pass('directory browsing');
 
-const filePath = `${sourcePath.replace(/\/$/, '')}/dopame-e2e.txt`;
+const matchedFile = listing.files.find((file) => file.name.toLowerCase().includes(query.toLowerCase()));
+const filePath = matchedFile.sd_path.Physical.path;
 const details = await rpc('Query', 'query:files.by_path', libraryId, { path: filePath });
 assert.ok(details?.id || details?.file_id || details?.sd_path);
 pass('file details');
 
 const preview = await request(`/__spacedrive/preview?path=${encodeURIComponent(filePath)}`);
 assert.equal(preview.status, 200, `preview HTTP ${preview.status}: ${preview.text}`);
-assert.match(preview.json.text || '', /dopame e2e searchable/);
+assert.match(preview.json.text || '', new RegExp(query, 'i'));
 pass('quick preview');
 
 console.log(`E2E passed: ${passed} checks`);

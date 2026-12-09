@@ -33,7 +33,8 @@ export function toolbarScript() {
     };
     window.__dopameActions = handlers;
     window.__dopameRpc = rpc;
-    import('acde:actions').then(({actions}) => { for (const [name,handler] of Object.entries(handlers)) actions.handle(name,handler); }).catch(() => {});
+    const actionNames = ['get_status','list_libraries','create_library','add_location','search_files','list_directory','get_file_details','preview_file'];
+    import('acde:actions').then(({actions}) => { for (const name of actionNames) actions.handle(name,handlers[name]); }).catch(() => {});
     const items = menu.querySelectorAll('button');
     items[0].onclick = async () => { try { console.log(await handlers.list_libraries()); } catch(e) { console.error(e); } };
     items[1].onclick = async () => { const name=prompt('Library name'); if(name) console.log(await handlers.create_library({name})); };

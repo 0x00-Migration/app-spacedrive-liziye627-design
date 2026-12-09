@@ -52,7 +52,8 @@ Full evidence is in `docs/core-acceptance.md` and `docs/images/`.
 ## New features
 
 - **Dopame helper toolbar:** quick access to libraries, locations and indexed search.
-- **Runtime status and acceptance pages:** `/__status` shows startup phases and health; `/__acceptance` provides the core checklist.
+- **Runtime status and acceptance pages:** `/__status` shows startup phases, health and recent logs; `/__acceptance` provides the core checklist.
+- **Process supervision:** the Spacedrive server restarts automatically after unexpected exits, with backoff and a three-attempt limit.
 - **Manager actions:** runtime status, library listing/creation, folder tracking and file search.
 - **API E2E:** `scripts/e2e.mjs` verifies library creation, folder tracking and indexed search with a non-zero failure exit code.
 
@@ -72,6 +73,7 @@ Validated with acdev `1.2.3-ces.7`.
 ```bash
 acdev check --platform linux
 acdev build
+node scripts/verify-actions.mjs
 ```
 
 Against a running instance and a folder visible to it:

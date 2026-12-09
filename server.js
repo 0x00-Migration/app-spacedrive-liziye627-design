@@ -4,6 +4,7 @@ import { toolbarScript } from './src/toolbar.js';
 import { acceptancePage, statusPage } from './src/pages.js';
 import { getStartupStatus } from './src/status.js';
 import { previewFile } from './src/preview.js';
+import { logsText } from './src/logs.js';
 
 let runtime = null;
 let runtimeError = null;
@@ -38,6 +39,7 @@ export default {
     if (url.pathname === '/__dopame.js') return new Response(toolbarScript(), { headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-store' } });
     if (url.pathname === '/__status') return new Response(statusPage(), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
     if (url.pathname === '/__acceptance') return new Response(acceptancePage(), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+    if (url.pathname === '/__logs') return new Response(logsText(), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
     if (url.pathname === '/api/dopame/status') return Response.json(getStartupStatus(), { headers: { 'cache-control': 'no-store' } });
     if (url.pathname === '/__spacedrive/preview' && request.method === 'GET') {
       const filePath = url.searchParams.get('path');

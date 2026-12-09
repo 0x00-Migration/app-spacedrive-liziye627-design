@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import * as tar from 'tar';
 import { beginPhase, endPhase, markReady } from './status.js';
+import { appendLog } from './logs.js';
 
 const moduleDir = path.dirname(fileURLToPath(import.meta.url));
 const assetsDir = [
@@ -114,7 +115,7 @@ export async function startRuntime() {
   if (await fs.access(librariesDir).then(() => true, () => false)) {
     await removeStaleLibraryLocks(librariesDir);
   }
-  serverProcess = spawn(binary, ['--data-dir', dataDir, '--host', '127.0.0.1', '--port', String(serverPort)], {
+  const spawnServer = () => spawn(binary, ['--data-dir', dataDir, '--host', '127.0.0.1', '--port', String(serverPort)], {
     cwd: dataDir,
     env: {
       ...process.env,
@@ -123,13 +124,29 @@ export async function startRuntime() {
       PORT: String(serverPort),
       SD_AUTH: 'disabled',
       SD_P2P: 'false',
-      RUST_LOG: 'info,sd_core=debug',
+      RUST_LOG: 'info,sd_core=info',
       LD_LIBRARY_PATH: [libDir, process.env.LD_LIBRARY_PATH].filter(Boolean).join(':'),
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  serverProcess.stdout?.on('data', (chunk) => process.stdout.write(chunk));
-  serverProcess.stderr?.on('data', (chunk) => process.stderr.write(chunk));
+  let attempts = 0;
+  const launch = () => {
+    if (stopping) return;
+    serverProcess = spawnServer();
+    serverProcess.stdout?.on('data', (chunk) => { appendLog('sd-server', chunk); process.stdout.write(chunk); });
+    serverProcess.stderr?.on('data', (chunk) => { appendLog('sd-server', chunk); process.stderr.write(chunk); });
+    serverProcess.on('exit', (code, signal) => {
+      if (stopping) return;
+      if (attempts >= 3) {
+        appendLog('sd-server', `exited (${code ?? signal}); automatic restart limit reached`);
+        return;
+      }
+      const delay = [1500, 3000, 4500][attempts++];
+      appendLog('sd-server', `exited (${code ?? signal}); restarting in ${delay}ms`);
+      setTimeout(launch, delay);
+    });
+  };
+  launch();
   endPhase();
   beginPhase('start-server');
   await waitForHealth();

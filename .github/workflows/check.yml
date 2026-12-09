@@ -37,6 +37,7 @@ jobs:
       - run: node scripts/verify-bundle.mjs
       - run: acdev check --platform linux
       - run: acdev build
+      - run: node scripts/verify-actions.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-${{ github.sha }}

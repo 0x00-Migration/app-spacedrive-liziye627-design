@@ -36,7 +36,8 @@ Upstream: `spacedriveapp/spacedrive@8d732054e89a7db61c9bbb2e56bf37273eaa88d3`
 
 - `/api/dopame/status` reports bundle extraction, server preparation and startup phases with timing.
 - `/__status` and `/__acceptance` are served by the backend.
-- `scripts/e2e.mjs` passed 9/9 checks before and after restart: readiness, phases, pages, library persistence, location tracking, indexed search, directory browsing, file details and Quick Preview.
+- `scripts/e2e.mjs` passed 9/9 checks before and after restart: readiness, phases, pages, logs, library persistence, location tracking, indexed search, directory browsing, file details and Quick Preview.
+- Killing the Spacedrive server caused the supervisor to replace it; health stayed ready and the new process accepted requests.
 
 ## Known limitations
 

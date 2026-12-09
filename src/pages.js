@@ -5,8 +5,8 @@ function shell(title, body) {
 }
 
 export function statusPage() {
-  return shell('Spacedrive runtime status', `<section><button id="refresh">Refresh</button><h2>Startup phases</h2><pre id="phases">Loading…</pre><h2>Health</h2><pre id="health">Loading…</pre></section><p><a href="/">Back to Spacedrive</a> · <a href="/__acceptance">Acceptance checklist</a></p>
-  <script>async function refresh(){for(const [id,url] of [['phases','/api/dopame/status'],['health','/api/dopame/health']]){try{const r=await fetch(url,{cache:'no-store'});document.getElementById(id).textContent=await r.text()}catch(e){document.getElementById(id).textContent=e.message}}}document.getElementById('refresh').onclick=refresh;refresh();setInterval(refresh,2000);</script>`);
+  return shell('Spacedrive runtime status', `<section><button id="refresh">Refresh</button><h2>Startup phases</h2><pre id="phases">Loading…</pre><h2>Health</h2><pre id="health">Loading…</pre><h2>Recent logs</h2><pre id="logs">Loading…</pre></section><p><a href="/">Back to Spacedrive</a> · <a href="/__acceptance">Acceptance checklist</a></p>
+  <script>async function refresh(){for(const [id,url] of [['phases','/api/dopame/status'],['health','/api/dopame/health'],['logs','/__logs']]){try{const r=await fetch(url,{cache:'no-store'});document.getElementById(id).textContent=await r.text()}catch(e){document.getElementById(id).textContent=e.message}}}document.getElementById('refresh').onclick=refresh;refresh();setInterval(refresh,2000);</script>`);
 }
 
 export function acceptancePage() {
