@@ -123,10 +123,11 @@ test('process discovery only matches sd-server using the same data directory', a
 test('runtime reconciliation terminates a live matching process', async () => {
   const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
   await once(child, 'spawn');
+  const exited = once(child, 'exit');
   try {
     const stopped = await runtime.terminateProcesses([child.pid], { timeoutMs: 500, pollMs: 20 });
     assert.deepEqual(stopped, [child.pid]);
-    await once(child, 'exit');
+    await exited;
   } finally {
     if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
   }
