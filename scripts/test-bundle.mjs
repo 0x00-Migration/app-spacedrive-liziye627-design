@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import * as tar from 'tar';
+import { bundleIsCurrent, extractedBundleMatches, extractBundle } from '../src/runtime-bundle.js';
 import { verifyBundle } from './verify-bundle.mjs';
 
 function elfX64Header() {
@@ -66,4 +68,51 @@ test('bundle verification rejects a missing license', async () => {
   await withBundle(async (assets) => {
     await assert.rejects(() => verifyBundle(assets), /LICENSE/);
   }, { includeLicense: false });
+});
+
+test('bundle cache invalidates when asset content changes with the same size and mtime', async () => {
+  await withBundle(async (assets) => {
+    const bundleDir = path.join(path.dirname(assets), 'extracted');
+    const asset = path.join(assets, 'spacedrive-bundle.tar.gz');
+    const fixedTime = new Date('2026-01-01T00:00:00Z');
+    await fs.utimes(asset, fixedTime, fixedTime);
+    await extractBundle(assets, bundleDir);
+    const before = await fs.stat(asset);
+    const changed = await fs.readFile(asset);
+    changed[0] ^= 0xff;
+    await fs.writeFile(asset, changed);
+    await fs.utimes(asset, before.atime, before.mtime);
+    assert.equal(await bundleIsCurrent(assets, bundleDir), false, 'cache identity must include asset bytes, not only stat metadata');
+  });
+});
+
+test('bundle cache rejects a truncated extracted executable with a valid ELF header', async () => {
+  await withBundle(async (assets) => {
+    const bundleDir = path.join(path.dirname(assets), 'extracted');
+    await extractBundle(assets, bundleDir);
+    await fs.truncate(path.join(bundleDir, 'bin', 'sd-server'), 64);
+    assert.equal(await bundleIsCurrent(assets, bundleDir), false, 'a valid ELF prefix must not hide truncation');
+  });
+});
+
+test('bundle marker is trusted only when the extracted server exists and matches its hash', async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'sd-bundle-marker-'));
+  const bundleDir = path.join(directory, 'spacedrive');
+  const marker = path.join(bundleDir, '.extracted');
+  try {
+    await fs.mkdir(path.join(bundleDir, 'bin'), { recursive: true });
+    await fs.writeFile(marker, 'fingerprint\n');
+    assert.equal(await extractedBundleMatches(marker, bundleDir, 'fingerprint'), false);
+    await fs.writeFile(path.join(bundleDir, 'bin', 'sd-server'), 'binary');
+    assert.equal(await extractedBundleMatches(marker, bundleDir, 'fingerprint'), false);
+    const binary = path.join(bundleDir, 'bin', 'sd-server');
+    await fs.writeFile(binary, elfX64Header());
+    assert.equal(await extractedBundleMatches(marker, bundleDir, 'fingerprint'), false, 'legacy markers must force re-extraction');
+    const binarySha256 = crypto.createHash('sha256').update(await fs.readFile(binary)).digest('hex');
+    await fs.writeFile(marker, `${JSON.stringify({ version: 1, fingerprint: 'fingerprint', binarySha256 })}\n`);
+    assert.equal(await extractedBundleMatches(marker, bundleDir, 'fingerprint'), true);
+    assert.equal(await extractedBundleMatches(marker, bundleDir, 'different'), false);
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
 });

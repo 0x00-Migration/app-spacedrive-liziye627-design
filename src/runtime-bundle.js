@@ -14,14 +14,24 @@ async function* concatFiles(files) {
   }
 }
 
+async function hashFile(file, hash) {
+  for await (const chunk of createReadStream(file)) hash.update(chunk);
+}
+
 async function bundleFingerprint(files) {
   const hash = crypto.createHash('sha256');
   for (const file of files) {
-    const stat = await fs.stat(file);
     hash.update(path.basename(file));
-    hash.update(String(stat.size));
-    hash.update(String(stat.mtimeMs));
+    hash.update('\0');
+    await hashFile(file, hash);
+    hash.update('\0');
   }
+  return hash.digest('hex');
+}
+
+async function binaryFingerprint(file) {
+  const hash = crypto.createHash('sha256');
+  await hashFile(file, hash);
   return hash.digest('hex');
 }
 
@@ -37,11 +47,18 @@ async function bundleFiles(assetsDir) {
 }
 
 export async function extractedBundleMatches(marker, extractedDir, fingerprint) {
-  const value = await fs.readFile(marker, 'utf8').then((text) => text.trim(), () => null);
-  if (value !== fingerprint) return false;
+  const text = await fs.readFile(marker, 'utf8').then((value) => value.trim(), () => null);
+  let value;
   try {
-    await validateNativeBinary(path.join(extractedDir, 'bin', 'sd-server'), 'linux', 'x64');
-    return true;
+    value = JSON.parse(text ?? '');
+  } catch {
+    return false;
+  }
+  if (value?.version !== 1 || value.fingerprint !== fingerprint || typeof value.binarySha256 !== 'string') return false;
+  try {
+    const binary = path.join(extractedDir, 'bin', 'sd-server');
+    await validateNativeBinary(binary, 'linux', 'x64');
+    return await binaryFingerprint(binary) === value.binarySha256;
   } catch {
     return false;
   }
@@ -66,7 +83,10 @@ export async function extractBundle(assetsDir, bundleDir) {
     zlib.createGunzip(),
     tar.x({ cwd: bundleDir, strict: true }),
   );
-  await fs.writeFile(marker, `${fingerprint}\n`);
+  const binary = path.join(bundleDir, 'bin', 'sd-server');
+  await validateNativeBinary(binary, 'linux', 'x64');
+  const binarySha256 = await binaryFingerprint(binary);
+  await fs.writeFile(marker, `${JSON.stringify({ version: 1, fingerprint, binarySha256 })}\n`);
 }
 
 export async function removeStaleLibraryLocks(directory) {

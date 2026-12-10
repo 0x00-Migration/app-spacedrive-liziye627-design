@@ -69,7 +69,7 @@ async function waitForHealth(child) {
 async function canAdoptRuntime(previous) {
   if (!previous || previous.dataDir !== dataDir || !isProcessAlive(previous.pid)) return false;
   const args = await readProcessArgs(previous.pid);
-  if (args && !argsMatchRuntime(args, dataDir)) return false;
+  if (!args || !argsMatchRuntime(args, dataDir)) return false;
   return bundleIsCurrent(assetsDir, bundleDir)
     && probeRuntimeHealth({ serverPort: previous.port }, 1_000);
 }

@@ -7,7 +7,7 @@
     "build": "acdev build",
     "check": "acdev check",
     "test": "node scripts/test-proxy.mjs",
-    "test:unit": "node --test scripts/test-runtime.mjs scripts/test-preview.mjs scripts/test-actions.mjs scripts/test-bundle.mjs",
+    "test:unit": "node --test scripts/test-runtime-process.mjs scripts/test-runtime-lifecycle.mjs scripts/test-preview.mjs scripts/test-actions.mjs scripts/test-bundle.mjs",
     "test:e2e": "node scripts/e2e.mjs",
     "verify:bundle": "node scripts/verify-bundle.mjs",
     "verify:actions": "node scripts/verify-actions.mjs",

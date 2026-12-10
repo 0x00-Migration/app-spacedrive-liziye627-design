@@ -28,8 +28,10 @@ async function resolvePreviewUrl(runtime, filePath) {
 async function fetchPreview(runtime, filePath, request) {
   const url = await resolvePreviewUrl(runtime, filePath);
   const headers = { 'accept-encoding': 'identity' };
-  const range = request?.headers?.get('range');
-  if (range) headers.range = range;
+  for (const name of ['range', 'if-none-match', 'if-modified-since', 'if-range']) {
+    const value = request?.headers?.get(name);
+    if (value) headers[name] = value;
+  }
   const response = await fetch(url, { headers, redirect: 'manual' });
   if (!response.ok && response.status !== 304) {
     throw new Error(`preview stream failed: ${response.status}`);

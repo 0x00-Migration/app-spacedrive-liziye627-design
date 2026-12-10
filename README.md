@@ -74,7 +74,7 @@ Validated with acdev `1.2.3-ces.7`.
 
 ```bash
 node scripts/test-proxy.mjs
-node --test scripts/test-runtime.mjs scripts/test-preview.mjs scripts/test-actions.mjs
+node --test scripts/test-runtime-process.mjs scripts/test-runtime-lifecycle.mjs scripts/test-preview.mjs scripts/test-actions.mjs scripts/test-bundle.mjs
 node scripts/verify-bundle.mjs
 acdev check --platform linux
 acdev build

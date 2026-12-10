@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export MSYS_NO_PATHCONV=1
 
 name="ci-spacedrive-$$"
 volume="${name}-data"
-port=3056
-evidence=".acde/evidence/runtime-e2e.log"
+port="${RUNTIME_PORT:-$(node -e 'const net=require("node:net");const server=net.createServer();server.listen(0,"0.0.0.0",()=>{console.log(server.address().port);server.close();});')}"
+evidence=".acde/evidence/runtime-e2e-${name}.log"
 mkdir -p .acde/evidence
 : > "$evidence"
 

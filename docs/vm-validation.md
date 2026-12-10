@@ -27,9 +27,9 @@ No VM was accessed during this pass. Work was limited to this repository, local 
 - Replaced PID-derived ports with recorded-port reuse plus free-loopback-port fallback.
 - Added SIGTERM then SIGKILL shutdown, live backend health, native ELF validation and atomic runtime records.
 - Added concurrent start/stop coordination, spawn-error rejection and healthy-runtime adoption without duplicate children.
-- Changed preview metadata to a stable same-origin content URL and added a streaming content proxy with Range forwarding.
+- Changed preview metadata to a stable same-origin content URL and added a streaming content proxy with Range and conditional-validator forwarding.
 - Made Manager RPC handlers reject `JsonErr`; strengthened the action declaration/handler/build guard.
-- Passed 26/26 runtime, preview, action and bundle regression tests.
+- Passed 31/31 runtime, preview, action and bundle regression tests.
 - Passed `node scripts/test-proxy.mjs`, `node scripts/verify-bundle.mjs`, `acdev check --platform linux`, `acdev build`, and `node scripts/verify-actions.mjs`.
 
 ### Docker/CI coverage
@@ -45,7 +45,7 @@ The `Check and build` GitHub Actions workflow runs on Ubuntu and uses a clean Do
 7. Removal of a planted stale `.sdlibrary.lock`.
 8. Persistence assertions after restart.
 
-The latest successful run for `main` is the CI evidence of record. The local Windows Docker daemon was unavailable, so no local Docker pass is claimed.
+The same script passed locally on the Windows Docker daemon with 9/9 E2E checks before and after restart. The latest successful GitHub Actions run for `main` is the CI evidence of record.
 
 ## Pending real-VM checklist
 
