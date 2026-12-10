@@ -9,7 +9,7 @@ export function toolbarScript() {
     const rpc = async (kind, method, libraryId, payload) => {
       const response = await fetch('/rpc',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({[kind]:{method,library_id:libraryId||null,payload}})});
       const data = await response.json();
-      if (!response.ok) throw new Error(JSON.stringify(data));
+      if (!response.ok || data?.JsonErr || !Object.hasOwn(data ?? {}, 'JsonOk')) throw new Error(JSON.stringify(data));
       return data;
     };
     const handlers = {

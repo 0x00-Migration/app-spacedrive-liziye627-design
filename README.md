@@ -14,7 +14,8 @@ The upstream runtime is packaged as a shipped Linux x86_64 program. Build-only c
 - `patches/002-vendored-pdfium.patch` points `pdfium-render` at the pinned upstream fork source instead of fetching it during the build.
 - `patches/Dockerfile.dopame` builds `sd-server` with Rust 1.97.1 and the prebuilt Web UI.
 - `server.js` starts the local runtime, exposes `/api/dopame/health`, and proxies application traffic.
-- `src/runtime.js` extracts the server, clears stale library lock files after a restart, and starts `sd-server` on loopback.
+- `src/runtime.js` reconciles prior `sd-server` processes, extracts the server, clears stale library locks after shutdown, and starts `sd-server` on loopback.
+- `src/preview.js` resolves backend stream URLs and exposes them through a same-origin content proxy.
 - `src/proxy.js` forwards requests, responses, redirects and streaming bodies.
 
 No upstream runtime feature code is rewritten.
@@ -23,7 +24,7 @@ No upstream runtime feature code is rewritten.
 
 ### Shipped
 
-- Spacedrive `sd-server` `2.0.0-beta.1`: listens on `127.0.0.1` at a port derived from the backend PID; the gateway reaches it over loopback.
+- Spacedrive `sd-server` `2.0.0-beta.1`: listens on `127.0.0.1`; the gateway reuses the recorded port when available and otherwise selects a free loopback port.
 - The server embeds the upstream Web UI and Rust indexing core.
 
 ### Installed on site
@@ -53,9 +54,10 @@ Full evidence is in `docs/core-acceptance.md` and `docs/images/`. Quantified del
 
 - **Dopame helper toolbar:** quick access to libraries, locations and indexed search.
 - **Runtime status and acceptance pages:** `/__status` shows startup phases, health and recent logs; `/__acceptance` provides the core checklist.
-- **Process supervision:** the Spacedrive server restarts automatically after unexpected exits, with backoff and a three-attempt limit.
-- **Manager actions:** runtime status, library listing/creation, folder tracking and file search.
-- **API E2E:** `scripts/e2e.mjs` verifies library creation, folder tracking and indexed search with a non-zero failure exit code.
+- **Process supervision:** startup stops same-data-directory orphan processes, reuses or avoids ports, restarts unexpected exits with backoff, and reports live backend health.
+- **Same-origin preview:** preview metadata returns a stable gateway URL; content is re-resolved against the current backend and streamed with Range support.
+- **Manager actions:** runtime status, library listing/creation, folder tracking and file search; RPC errors fail the action.
+- **Regression tests:** runtime reconciliation, preview proxying and Manager RPC behavior run in CI alongside the API E2E.
 
 ## Manager AI
 
@@ -71,6 +73,9 @@ Full evidence is in `docs/core-acceptance.md` and `docs/images/`. Quantified del
 Validated with acdev `1.2.3-ces.7`.
 
 ```bash
+node scripts/test-proxy.mjs
+node --test scripts/test-runtime.mjs scripts/test-preview.mjs scripts/test-actions.mjs
+node scripts/verify-bundle.mjs
 acdev check --platform linux
 acdev build
 node scripts/verify-actions.mjs

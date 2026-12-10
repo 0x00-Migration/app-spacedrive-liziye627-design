@@ -36,6 +36,7 @@ function pass(label) {
 const health = await request('/api/dopame/health');
 assert.equal(health.status, 200);
 assert.equal(health.json.ready, true);
+assert.ok(Number.isInteger(health.json.serverPid) && health.json.serverPid > 0);
 pass('runtime ready');
 
 const startup = await request('/api/dopame/status');
@@ -118,6 +119,10 @@ pass('file details');
 const preview = await request(`/__spacedrive/preview?path=${encodeURIComponent(filePath)}`);
 assert.equal(preview.status, 200, `preview HTTP ${preview.status}: ${preview.text}`);
 assert.match(preview.json.text || '', new RegExp(query, 'i'));
+assert.equal(preview.json.url, `/__spacedrive/preview/content?path=${encodeURIComponent(filePath)}`);
+const previewContent = await request(preview.json.url);
+assert.equal(previewContent.status, 200, `preview content HTTP ${previewContent.status}: ${previewContent.text}`);
+assert.match(previewContent.text, new RegExp(query, 'i'));
 pass('quick preview');
 
 console.log(`E2E passed: ${passed} checks`);

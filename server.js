@@ -1,9 +1,9 @@
 import { proxyRequest } from './src/proxy.js';
-import { startRuntime, stopRuntime } from './src/runtime.js';
+import { probeRuntimeHealth, startRuntime, stopRuntime } from './src/runtime.js';
 import { toolbarScript } from './src/toolbar.js';
 import { acceptancePage, statusPage } from './src/pages.js';
 import { getStartupStatus } from './src/status.js';
-import { previewFile } from './src/preview.js';
+import { previewContent, previewFile } from './src/preview.js';
 import { logsText } from './src/logs.js';
 
 let runtime = null;
@@ -19,8 +19,8 @@ const runtimePromise = startRuntime().then((value) => {
 process.once('SIGTERM', () => { void stopRuntime().finally(() => process.exit(0)); });
 process.once('SIGINT', () => { void stopRuntime().finally(() => process.exit(0)); });
 
-function bootPage(message) {
-  const safeMessage = message.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function bootPage(message = '') {
+  const safeMessage = String(message ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   return new Response(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Spacedrive — Starting</title>
@@ -41,11 +41,12 @@ export default {
     if (url.pathname === '/__acceptance') return new Response(acceptancePage(), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
     if (url.pathname === '/__logs') return new Response(logsText(), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
     if (url.pathname === '/api/dopame/status') return Response.json(getStartupStatus(), { headers: { 'cache-control': 'no-store' } });
-    if (url.pathname === '/__spacedrive/preview' && request.method === 'GET') {
+    if ((url.pathname === '/__spacedrive/preview' || url.pathname === '/__spacedrive/preview/content') && request.method === 'GET') {
       const filePath = url.searchParams.get('path');
       if (!filePath) return Response.json({ error: 'path is required' }, { status: 400 });
       if (!runtime) return Response.json({ error: 'Spacedrive is starting' }, { status: 503 });
       try {
+        if (url.pathname === '/__spacedrive/preview/content') return await previewContent(runtime, filePath, request);
         return Response.json(await previewFile(runtime, filePath), { headers: { 'cache-control': 'no-store' } });
       } catch (error) {
         return Response.json({ error: error instanceof Error ? error.message : String(error) }, { status: 502 });
@@ -53,8 +54,10 @@ export default {
     }
     if (url.pathname === '/api/dopame/health') {
       if (runtimeError) return Response.json({ ready: false, error: runtimeError }, { status: 503 });
-      if (runtime) return Response.json({ ready: true, serverPort: runtime.serverPort });
-      return Response.json({ ready: false, status: 'starting' });
+      if (runtime && await probeRuntimeHealth(runtime)) {
+        return Response.json({ ready: true, serverPort: runtime.serverPort, serverPid: runtime.serverPid });
+      }
+      return Response.json({ ready: false, status: runtime ? 'unavailable' : 'starting' }, { status: 503 });
     }
     if (!runtime) {
       const accept = request.headers.get('accept') || '';

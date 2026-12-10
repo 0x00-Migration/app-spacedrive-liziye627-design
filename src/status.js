@@ -19,6 +19,11 @@ export function markReady() {
   ready = true;
 }
 
+export function markNotReady() {
+  endPhase();
+  ready = false;
+}
+
 export function getStartupStatus() {
   return {
     ready,

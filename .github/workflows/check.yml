@@ -34,6 +34,7 @@ jobs:
       - run: acdev --version
       - run: bun install --frozen-lockfile
       - run: node scripts/test-proxy.mjs
+      - run: node --test scripts/test-runtime.mjs scripts/test-preview.mjs scripts/test-actions.mjs scripts/test-bundle.mjs
       - run: node scripts/verify-bundle.mjs
       - run: acdev check --platform linux
       - run: acdev build

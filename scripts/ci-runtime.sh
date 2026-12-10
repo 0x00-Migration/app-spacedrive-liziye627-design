@@ -40,7 +40,11 @@ docker exec "$name" sh -lc "pid=\$(pgrep -f '/data/runtime/spacedrive/bin/sd-ser
 sleep 12
 docker exec "$name" node /tmp/ci-health.cjs
 
+docker exec "$name" sh -lc "mkdir -p /data/libraries && : > /data/libraries/stale-ci.sdlibrary.lock"
+docker exec "$name" sh -lc "mv /data/runtime/spacedrive/bin/sd-server /data/runtime/spacedrive/bin/sd-server.removed"
 docker restart "$name"
 docker exec "$name" node /tmp/ci-health.cjs
+docker exec "$name" test ! -e /data/libraries/stale-ci.sdlibrary.lock
+docker exec "$name" test -x /data/runtime/spacedrive/bin/sd-server
 start_proxy
 MSYS_NO_PATHCONV=1 E2E_PATH=/tmp/dopame-ci E2E_QUERY=dopame BASE_URL="http://127.0.0.1:${port}" node scripts/e2e.mjs | tee -a "$evidence"

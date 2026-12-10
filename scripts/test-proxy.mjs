@@ -9,6 +9,21 @@ const upstream = http.createServer((request, response) => {
     response.end();
     return;
   }
+  if (request.url === '/redirect-prefix') {
+    response.writeHead(302, { location: `http://127.0.0.1:${upstream.address().port}.example.com/target` });
+    response.end();
+    return;
+  }
+  if (request.url === '/redirect-relative') {
+    response.writeHead(302, { location: '/target' });
+    response.end();
+    return;
+  }
+  if (request.url === '/redirect-protocol-relative') {
+    response.writeHead(302, { location: `//127.0.0.1:${upstream.address().port}/target` });
+    response.end();
+    return;
+  }
   if (request.url === '/cookie') {
     response.writeHead(200, { 'set-cookie': 'session=abc; Path=/; Secure; HttpOnly' });
     response.end('ok');
@@ -89,6 +104,19 @@ try {
   const redirect = await proxyRequest(new Request('http://acde.local/redirect'), port);
   assert.equal(redirect.status, 302);
   assert.equal(redirect.headers.get('location'), 'http://acde.local/target');
+
+  const prefixRedirect = await proxyRequest(new Request('http://acde.local/redirect-prefix'), port);
+  assert.equal(
+    prefixRedirect.headers.get('location'),
+    `http://127.0.0.1:${port}.example.com/target`,
+    'lookalike hosts must not be treated as the backend origin',
+  );
+
+  const relativeRedirect = await proxyRequest(new Request('http://acde.local/redirect-relative'), port);
+  assert.equal(relativeRedirect.headers.get('location'), 'http://acde.local/target');
+
+  const protocolRelativeRedirect = await proxyRequest(new Request('http://acde.local/redirect-protocol-relative'), port);
+  assert.equal(protocolRelativeRedirect.headers.get('location'), 'http://acde.local/target');
 
   const cookie = await proxyRequest(new Request('http://acde.local/cookie'), port);
   assert.equal(cookie.headers.get('set-cookie'), 'session=abc; Path=/; HttpOnly');
