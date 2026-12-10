@@ -13,6 +13,8 @@ import { fileURLToPath } from 'node:url';
 import * as runtime from '../src/runtime.js';
 import * as runtimeProcess from '../src/runtime-process.js';
 
+const realSpawn = childProcess.spawn;
+
 async function temporaryDirectory(run) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'sd-runtime-test-'));
   try {
@@ -121,7 +123,7 @@ test('process discovery only matches sd-server using the same data directory', a
 });
 
 test('runtime reconciliation terminates a live matching process', async () => {
-  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+  const child = realSpawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
   await once(child, 'spawn');
   const exited = once(child, 'exit');
   try {
@@ -272,20 +274,22 @@ test('process termination refuses to kill the current process', async () => {
 
 test('a healthy recorded runtime is reused instead of spawning a duplicate', async () => {
   await withMockedRuntime(async ({ runtime: runtimeModule, dataDir, runtimeRecord, children }) => {
-    const server = http.createServer((request, response) => {
-      response.writeHead(request.url === '/health' ? 200 : 404);
-      response.end();
-    });
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const existing = realSpawn(
+      process.execPath,
+      ['-e', 'setInterval(() => {}, 1000)', '--', '--data-dir', dataDir],
+      { stdio: 'ignore', argv0: 'sd-server' },
+    );
+    await once(existing, 'spawn');
     try {
-      const port = server.address().port;
-      await fs.writeFile(runtimeRecord, `${JSON.stringify({ pid: process.pid, port, dataDir })}\n`);
+      await fs.writeFile(runtimeRecord, `${JSON.stringify({ pid: existing.pid, port: 32123, dataDir })}\n`);
       const result = await runtimeModule.startRuntime({ platform: 'linux', arch: 'x64' });
       assert.equal(children.length, 0, 'an existing healthy sd-server must be adopted');
-      assert.equal(result.serverPid, process.pid);
+      assert.equal(result.serverPid, existing.pid);
       assert.equal(result.reused, true);
     } finally {
-      await new Promise((resolve) => server.close(resolve));
+      const exited = once(existing, 'exit');
+      existing.kill('SIGKILL');
+      await exited;
     }
   });
 });
